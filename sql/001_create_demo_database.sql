@@ -1,0 +1,18 @@
+IF DB_ID('EdmPerfDemo') IS NULL
+BEGIN
+    CREATE DATABASE EdmPerfDemo;
+END;
+GO
+
+ALTER DATABASE EdmPerfDemo SET QUERY_STORE = ON;
+GO
+
+USE EdmPerfDemo;
+GO
+
+IF NOT EXISTS (SELECT 1 FROM sys.schemas WHERE name = 'edm') EXEC('CREATE SCHEMA edm');
+GO
+IF NOT EXISTS (SELECT 1 FROM sys.schemas WHERE name = 'stage') EXEC('CREATE SCHEMA stage');
+GO
+IF NOT EXISTS (SELECT 1 FROM sys.schemas WHERE name = 'perf') EXEC('CREATE SCHEMA perf');
+GO
