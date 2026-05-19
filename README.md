@@ -1,8 +1,28 @@
 # sql-edm-performance-tuning-toolkit
 
-An open-source SQL Server performance tuning toolkit for **EDM-style batch data platforms**. It helps analyze technical debt, slow procedures, missing indexes, blocking, wait stats, batch SLA issues, and Azure migration readiness.
+[![CI](https://github.com/corzosoft/sql-edm-performance-tuning-toolkit/actions/workflows/ci.yml/badge.svg)](https://github.com/corzosoft/sql-edm-performance-tuning-toolkit/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+[![Python 3.12](https://img.shields.io/badge/python-3.12-blue.svg)](pyproject.toml)
 
-This project is generic and educational. It does **not** use proprietary vendor code, Markit EDM internals, or real banking data. All sample data is synthetic.
+An open-source SQL Server performance tuning toolkit for **EDM-style batch data platforms**. It helps developers and database engineers analyze technical debt, slow stored procedures, missing indexes, blocking, wait stats, batch SLA issues, and Azure migration readiness.
+
+The toolkit is generic and uses synthetic examples only. It does not include proprietary Markit EDM internals, vendor code, or real financial data.
+
+## Who This Is For
+
+- SQL Server developers responsible for batch data platforms.
+- Data engineers tuning ingestion, validation, reconciliation, or distribution jobs.
+- DBAs preparing SQL Server workloads for Azure SQL Managed Instance or SQL Server on Azure VM.
+- Architects assessing modernization risk before cloud migration.
+
+## What You Can Do With It
+
+- Build a synthetic EDM-style SQL Server demo database.
+- Run diagnostic scripts for waits, indexes, blocking, Query Store, tempdb, and SLA breaches.
+- Compare intentionally bad SQL with tuned versions.
+- Generate markdown or HTML benchmark reports.
+- Run static SQL technical-debt scans across a script folder.
+- Review Azure migration readiness checks for MI and VM targets.
 
 ## Architecture
 
@@ -14,38 +34,33 @@ flowchart LR
     Examples --> Benchmark[Python benchmark runner]
     Benchmark --> Report[Markdown or HTML report]
     Diagnostics --> Migration[Azure migration readiness]
+    Diagnostics --> Debt[Technical debt assessment]
 ```
 
-## Local Setup
+## Quick Start
 
 ```powershell
+git clone https://github.com/corzosoft/sql-edm-performance-tuning-toolkit.git
 cd sql-edm-performance-tuning-toolkit
 python -m venv .venv
 .\.venv\Scripts\Activate.ps1
 python -m pip install --upgrade pip
 python -m pip install -e ".[dev]"
-pytest
-ruff check .
-docker compose up -d
+python -m pytest
+python -m ruff check .
 ```
 
-SQL Server starts on `localhost,1433` with user `sa` and password `YourStrong!Passw0rd`.
+On macOS/Linux, activate the environment with `source .venv/bin/activate`.
 
-Apply the SQL scripts in order:
-
-```text
-sql/001_create_demo_database.sql
-sql/002_create_batch_tables.sql
-sql/003_insert_sample_data.sql
-```
-
-## Python CLI
-
-Generate synthetic CSV data:
+## Generate Synthetic Data
 
 ```powershell
 sql-edm-toolkit generate-test-data --output-dir generated-data --securities 1000 --price-days 10
 ```
+
+This writes synthetic securities, prices, batch jobs, and validation exceptions as CSV files.
+
+## Run Reports Without SQL Server
 
 Create an offline benchmark report:
 
@@ -53,13 +68,31 @@ Create an offline benchmark report:
 sql-edm-toolkit run-benchmark --offline --report reports/benchmark-report.md
 ```
 
-Create a static SQL technical-debt scan:
+Create a static SQL technical-debt report:
 
 ```powershell
 sql-edm-toolkit assess-technical-debt --sql-root sql --report reports/technical-debt-assessment.md
 ```
 
-Run against SQL Server after installing `pyodbc` and the Microsoft ODBC Driver:
+The technical-debt scan flags patterns such as cursor/RBAR logic, scalar UDFs, non-sargable predicates, temp table usage, and `SELECT *`.
+
+## Run SQL Server Locally
+
+```powershell
+docker compose up -d
+```
+
+SQL Server starts on `localhost,1433` with user `sa` and password `YourStrong!Passw0rd`.
+
+Apply these scripts in order:
+
+```text
+sql/001_create_demo_database.sql
+sql/002_create_batch_tables.sql
+sql/003_insert_sample_data.sql
+```
+
+To execute benchmark scripts against SQL Server, install the optional dependency and Microsoft ODBC Driver for SQL Server:
 
 ```powershell
 python -m pip install -e ".[mssql]"
@@ -73,44 +106,49 @@ sql-edm-toolkit run-benchmark `
 
 | Script | Purpose |
 | --- | --- |
-| `wait_stats.sql` | Shows top SQL Server waits to identify CPU, IO, locking, or memory pressure. |
-| `missing_indexes.sql` | Lists optimizer missing-index candidates for review. |
-| `index_usage.sql` | Shows seeks, scans, lookups, and updates by index. |
-| `blocking_sessions.sql` | Captures active blocking chains. |
-| `deadlock_analysis_notes.sql` | Provides a practical deadlock investigation checklist. |
-| `long_running_procedures.sql` | Finds slow cached stored procedures. |
-| `query_store_top_queries.sql` | Uses Query Store to identify expensive queries. |
-| `tempdb_pressure.sql` | Checks tempdb usage by allocation category and session. |
-| `batch_sla_report.sql` | Reports batch jobs that are over or near SLA. |
+| `wait_stats.sql` | Top waits for CPU, IO, locking, and memory-pressure investigation. |
+| `missing_indexes.sql` | Optimizer missing-index candidates for review. |
+| `index_usage.sql` | Seeks, scans, lookups, and updates by index. |
+| `blocking_sessions.sql` | Active blocking chains. |
+| `deadlock_analysis_notes.sql` | Deadlock investigation checklist. |
+| `long_running_procedures.sql` | Slow cached stored procedures. |
+| `query_store_top_queries.sql` | Query Store resource consumers. |
+| `tempdb_pressure.sql` | tempdb allocation and session usage. |
+| `batch_sla_report.sql` | Batch jobs that are over or near SLA. |
 
-## Bad SQL Patterns Included
+## Azure Migration Readiness
 
-- Missing index query.
-- Scalar function performance issue.
-- Cursor/RBAR validation example.
-- Non-sargable predicate.
-- Unnecessary temp table materialization.
+The `sql/migration` folder includes checks for:
 
-Each has a tuned counterpart showing sargable predicates, set-based processing, and targeted indexing.
+- Azure SQL Managed Instance readiness.
+- SQL Server on Azure VM readiness.
+- SQL Agent jobs.
+- Linked servers.
+- Cross-database and cross-server dependencies.
+- Potentially unsupported or risky features.
 
-## Azure Modernization Use Case
+## Production Boundaries
 
-For EDM-style modernization, this toolkit can support discovery and remediation before moving to Azure SQL Managed Instance or SQL Server on Azure VM. It gives an interviewer-friendly way to discuss:
+The diagnostic scripts are useful starting points, not automatic tuning instructions. Always review execution plans, workload impact, write overhead, and operational constraints before applying indexes or rewriting production procedures.
 
-- Batch critical path analysis.
-- Query Store and wait-stat driven tuning.
-- Index technical debt.
-- SQL Agent, linked server, and cross-database dependency inventory.
-- SLA breach reporting.
-- Migration readiness evidence.
+Before production use, add:
 
-## Repository Layout
+- Safe read-only execution roles.
+- Change-control workflow for tuning recommendations.
+- Query Store baselines.
+- Representative load testing.
+- Environment-specific migration compatibility checks.
 
-```text
-sql/diagnostics/     Performance and operational diagnostic queries
-sql/examples/        Bad and tuned SQL examples
-sql/migration/       Azure migration readiness scripts
-src/                 Python CLI, data generator, benchmark runner, report builder
-tests/               pytest tests
-docs/                Tuning, batch, migration, and interview guides
-```
+## Roadmap
+
+- Add JSON report output for CI ingestion.
+- Add plan-cache export helpers.
+- Add SQL Agent job timeline visualization.
+- Add compatibility checks for more Azure SQL target options.
+- Add Docker bootstrap scripts for applying SQL files automatically.
+
+## Contributing
+
+Contributions are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md).
+
+Use synthetic data only. Do not submit production query text, real execution plans with confidential object names, credentials, or customer schemas.
